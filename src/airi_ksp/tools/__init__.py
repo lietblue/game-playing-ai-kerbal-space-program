@@ -9,6 +9,7 @@ from airi_ksp.connection import KSPConnection
 from airi_ksp.tools.registry import ToolDefinition, ToolRegistry
 from airi_ksp.tools.flight import make_flight_tools
 from airi_ksp.tools.mechjeb import make_mechjeb_tools
+from airi_ksp.tools.scene import make_scene_tools
 from airi_ksp.tools.staging import make_staging_tools
 from airi_ksp.tools.vessel import make_vessel_tools
 from airi_ksp.tools.warp import make_warp_tools
@@ -41,6 +42,8 @@ def build_tool_registry(
     registry.register(_make_ask_user_tool(ask_fn))
 
     for tool in make_vessel_tools(ksp):
+        registry.register(tool)
+    for tool in make_scene_tools(ksp):
         registry.register(tool)
     for tool in make_flight_tools(ksp):
         registry.register(tool)

@@ -30,6 +30,19 @@ class CreateCircNodeParams(BaseModel):
     pass
 
 
+class CreateChangeApoapsisNodeParams(BaseModel):
+    altitude: float = Field(description="Target apoapsis altitude in meters (e.g. 300000 for 300km)")
+
+
+class CreateChangePeriapsisNodeParams(BaseModel):
+    altitude: float = Field(description="Target periapsis altitude in meters (e.g. 250000 for 250km)")
+
+
+class CreateEllipticizeNodeParams(BaseModel):
+    apoapsis: float = Field(description="Target apoapsis altitude in meters")
+    periapsis: float = Field(description="Target periapsis altitude in meters")
+
+
 class ExecuteNextNodeParams(BaseModel):
     pass
 
@@ -109,6 +122,48 @@ def make_mechjeb_tools(ksp: KSPConnection) -> list[ToolDefinition]:
         except Exception as e:
             return json.dumps({"error": f"Failed to create circularization node: {e}"})
 
+    def create_change_apoapsis_node(altitude: float) -> str:
+        try:
+            mj = ksp.mech_jeb
+            op = mj.maneuver_planner.operation_apoapsis
+            op.new_apoapsis = altitude
+            op.time_selector.time_reference = mj.TimeReference.periapsis
+            op.make_node()
+            return json.dumps({
+                "status": "ok",
+                "message": f"Change-apoapsis node created (target {altitude/1000:.1f} km)",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to create change-apoapsis node: {e}"})
+
+    def create_change_periapsis_node(altitude: float) -> str:
+        try:
+            mj = ksp.mech_jeb
+            op = mj.maneuver_planner.operation_periapsis
+            op.new_periapsis = altitude
+            op.time_selector.time_reference = mj.TimeReference.apoapsis
+            op.make_node()
+            return json.dumps({
+                "status": "ok",
+                "message": f"Change-periapsis node created (target {altitude/1000:.1f} km)",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to create change-periapsis node: {e}"})
+
+    def create_ellipticize_node(apoapsis: float, periapsis: float) -> str:
+        try:
+            mj = ksp.mech_jeb
+            op = mj.maneuver_planner.operation_ellipticize
+            op.new_apoapsis = apoapsis
+            op.new_periapsis = periapsis
+            op.make_node()
+            return json.dumps({
+                "status": "ok",
+                "message": f"Ellipticize node created (target {periapsis/1000:.1f} x {apoapsis/1000:.1f} km)",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to create ellipticize node: {e}"})
+
     def execute_next_node() -> str:
         try:
             mj = ksp.mech_jeb
@@ -149,9 +204,27 @@ def make_mechjeb_tools(ksp: KSPConnection) -> list[ToolDefinition]:
         ),
         ToolDefinition(
             name="create_circularization_node",
-            description="Create a circularization maneuver node at the next apoapsis using MechJeb maneuver planner.",
+            description="Create a circularization maneuver node at the next apoapsis using MechJeb. Makes orbit circular at current altitude. For non-circular orbits use create_change_apoapsis_node, create_change_periapsis_node, or create_ellipticize_node.",
             parameters_model=CreateCircNodeParams,
             fn=create_circularization_node,
+        ),
+        ToolDefinition(
+            name="create_change_apoapsis_node",
+            description="Create a maneuver node to change apoapsis to a target altitude. Burns at next periapsis. Use when you need to raise/lower only the apoapsis.",
+            parameters_model=CreateChangeApoapsisNodeParams,
+            fn=create_change_apoapsis_node,
+        ),
+        ToolDefinition(
+            name="create_change_periapsis_node",
+            description="Create a maneuver node to change periapsis to a target altitude. Burns at next apoapsis. Use when you need to raise/lower only the periapsis.",
+            parameters_model=CreateChangePeriapsisNodeParams,
+            fn=create_change_periapsis_node,
+        ),
+        ToolDefinition(
+            name="create_ellipticize_node",
+            description="Create a maneuver node to set both apoapsis and periapsis in one burn. Use this for target orbits like '250km x 300km' where Ap != Pe.",
+            parameters_model=CreateEllipticizeNodeParams,
+            fn=create_ellipticize_node,
         ),
         ToolDefinition(
             name="execute_next_node",

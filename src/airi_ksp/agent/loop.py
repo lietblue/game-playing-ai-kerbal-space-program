@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Callable
+
 from openai import OpenAI
 from rich.console import Console
 
@@ -20,11 +22,20 @@ _COMPACT_INSTRUCTION = (
 
 
 class AgentLoop:
-    def __init__(self, client: OpenAI, model: str, registry: ToolRegistry) -> None:
+    def __init__(
+        self,
+        client: OpenAI,
+        model: str,
+        registry: ToolRegistry,
+        interrupt_check: Callable[[], bool] | None = None,
+        get_followup: Callable[[], str] | None = None,
+    ) -> None:
         self._client = client
         self._model = model
         self._registry = registry
         self._messages: list = [{"role": "system", "content": SYSTEM_PROMPT}]
+        self._interrupt_check = interrupt_check or (lambda: False)
+        self._get_followup = get_followup
 
     # ------------------------------------------------------------------ #
     #  Compaction
@@ -97,6 +108,10 @@ class AgentLoop:
 
         iterations = 0
         while True:
+            # Check for Escape interrupt before each LLM call
+            if self._interrupt_check():
+                self._handle_interrupt()
+
             response = self._client.chat.completions.create(
                 model=self._model,
                 messages=self._messages,
@@ -125,3 +140,10 @@ class AgentLoop:
             iterations += 1
             if iterations % COMPACT_EVERY == 0:
                 self._compact()
+
+    def _handle_interrupt(self) -> None:
+        """Handle an Escape interrupt: get follow-up input from user."""
+        if self._get_followup:
+            followup = self._get_followup()
+            if followup:
+                self._messages.append({"role": "user", "content": followup})
