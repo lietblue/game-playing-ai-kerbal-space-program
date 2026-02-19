@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "airi-ksp"
+version = "0.1.0"
+description = "KSP AI Agent via kRPC + MechJeb"
+requires-python = ">=3.11"
+dependencies = [
+    "krpc>=0.5.4",
+    "openai>=1.60",
+    "pydantic>=2.8",
+    "python-dotenv>=1.0",
+    "rich>=13",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/airi_ksp"]
