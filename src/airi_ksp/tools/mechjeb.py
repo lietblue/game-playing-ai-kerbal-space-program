@@ -51,6 +51,48 @@ class GetNodeExecutorStatusParams(BaseModel):
     pass
 
 
+class LaunchToTargetPlaneParams(BaseModel):
+    pass
+
+
+class EnableRendezvousAutopilotParams(BaseModel):
+    desired_distance: float = Field(default=100.0, description="Desired standoff distance from target in meters")
+
+
+class GetRendezvousStatusParams(BaseModel):
+    pass
+
+
+class EnableDockingAutopilotParams(BaseModel):
+    speed_limit: float = Field(default=1.0, description="Maximum approach speed in m/s")
+
+
+class GetDockingStatusParams(BaseModel):
+    pass
+
+
+class CreateTransferNodeParams(BaseModel):
+    intercept_only: bool = Field(
+        default=False,
+        description="If true, only intercept the target (flyby). If false, match orbit.",
+    )
+
+
+class CreateInterplanetaryNodeParams(BaseModel):
+    wait_for_phase_angle: bool = Field(
+        default=True,
+        description="If true, wait for optimal phase angle (more efficient). If false, transfer immediately.",
+    )
+
+
+class CreateMatchPlanesNodeParams(BaseModel):
+    pass
+
+
+class CreateCourseCorrectionNodeParams(BaseModel):
+    pass
+
+
 def make_mechjeb_tools(ksp: KSPConnection) -> list[ToolDefinition]:
     def configure_ascent_autopilot(
         orbit_altitude: float,
@@ -183,6 +225,119 @@ def make_mechjeb_tools(ksp: KSPConnection) -> list[ToolDefinition]:
         except Exception as e:
             return json.dumps({"error": f"Failed to get node executor status: {e}"})
 
+    def launch_to_target_plane() -> str:
+        try:
+            mj = ksp.mech_jeb
+            ap = mj.ascent_autopilot
+            ap.launch_to_target_plane()
+            ap.enabled = True
+            return json.dumps({
+                "status": "ok",
+                "message": "Ascent autopilot enabled — launching into target orbital plane",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to launch to target plane: {e}"})
+
+    def enable_rendezvous_autopilot(desired_distance: float = 100.0) -> str:
+        try:
+            mj = ksp.mech_jeb
+            rdv = mj.rendezvous_autopilot
+            rdv.desired_distance = desired_distance
+            rdv.enabled = True
+            return json.dumps({
+                "status": "ok",
+                "message": f"Rendezvous autopilot enabled (target distance: {desired_distance} m)",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to enable rendezvous autopilot: {e}"})
+
+    def get_rendezvous_status() -> str:
+        try:
+            mj = ksp.mech_jeb
+            rdv = mj.rendezvous_autopilot
+            return json.dumps({
+                "enabled": rdv.enabled,
+                "status": rdv.status,
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to get rendezvous status: {e}"})
+
+    def enable_docking_autopilot(speed_limit: float = 1.0) -> str:
+        try:
+            mj = ksp.mech_jeb
+            dock = mj.docking_autopilot
+            dock.speed_limit = speed_limit
+            dock.enabled = True
+            return json.dumps({
+                "status": "ok",
+                "message": f"Docking autopilot enabled (speed limit: {speed_limit} m/s)",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to enable docking autopilot: {e}"})
+
+    def get_docking_status() -> str:
+        try:
+            mj = ksp.mech_jeb
+            dock = mj.docking_autopilot
+            return json.dumps({
+                "enabled": dock.enabled,
+                "status": dock.status,
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to get docking status: {e}"})
+
+    def create_transfer_node(intercept_only: bool = False) -> str:
+        try:
+            mj = ksp.mech_jeb
+            op = mj.maneuver_planner.operation_transfer
+            op.intercept_only = intercept_only
+            op.make_node()
+            mode = "intercept" if intercept_only else "transfer"
+            return json.dumps({
+                "status": "ok",
+                "message": f"Hohmann {mode} node created",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to create transfer node: {e}"})
+
+    def create_interplanetary_node(wait_for_phase_angle: bool = True) -> str:
+        try:
+            mj = ksp.mech_jeb
+            op = mj.maneuver_planner.operation_interplanetary_transfer
+            op.wait_for_phase_angle = wait_for_phase_angle
+            op.make_node()
+            return json.dumps({
+                "status": "ok",
+                "message": f"Interplanetary transfer node created (wait_for_phase_angle={wait_for_phase_angle})",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to create interplanetary transfer node: {e}"})
+
+    def create_match_planes_node() -> str:
+        try:
+            mj = ksp.mech_jeb
+            op = mj.maneuver_planner.operation_plane
+            op.time_selector.time_reference = mj.TimeReference.rel_ascending
+            op.make_node()
+            return json.dumps({
+                "status": "ok",
+                "message": "Match-planes maneuver node created (at relative ascending node)",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to create match-planes node: {e}"})
+
+    def create_course_correction_node() -> str:
+        try:
+            mj = ksp.mech_jeb
+            op = mj.maneuver_planner.operation_course_correction
+            op.make_node()
+            return json.dumps({
+                "status": "ok",
+                "message": "Course correction node created",
+            })
+        except Exception as e:
+            return json.dumps({"error": f"Failed to create course correction node: {e}"})
+
     return [
         ToolDefinition(
             name="configure_ascent_autopilot",
@@ -237,5 +392,59 @@ def make_mechjeb_tools(ksp: KSPConnection) -> list[ToolDefinition]:
             description="Check if the MechJeb node executor is still running.",
             parameters_model=GetNodeExecutorStatusParams,
             fn=get_node_executor_status,
+        ),
+        ToolDefinition(
+            name="launch_to_target_plane",
+            description="Launch into the target's orbital plane using MechJeb ascent autopilot. Configure ascent first with configure_ascent_autopilot and set a target with set_target_vessel. Use this instead of enable_ascent_autopilot when you need to match the target's orbital plane during launch.",
+            parameters_model=LaunchToTargetPlaneParams,
+            fn=launch_to_target_plane,
+        ),
+        ToolDefinition(
+            name="enable_rendezvous_autopilot",
+            description="Enable MechJeb rendezvous autopilot to automatically approach the target vessel. Requires a target vessel to be set. The autopilot will perform phase adjustment, intercept, and braking burns to reach the desired standoff distance.",
+            parameters_model=EnableRendezvousAutopilotParams,
+            fn=enable_rendezvous_autopilot,
+        ),
+        ToolDefinition(
+            name="get_rendezvous_status",
+            description="Check the current status of MechJeb rendezvous autopilot (enabled, status text). Poll this while rendezvous is in progress.",
+            parameters_model=GetRendezvousStatusParams,
+            fn=get_rendezvous_status,
+        ),
+        ToolDefinition(
+            name="enable_docking_autopilot",
+            description="Enable MechJeb docking autopilot to automatically dock with the target. Requires: target vessel set, target docking port set, own vessel controlled from a docking port. Use prepare_docking_port and set_target_docking_port first.",
+            parameters_model=EnableDockingAutopilotParams,
+            fn=enable_docking_autopilot,
+        ),
+        ToolDefinition(
+            name="get_docking_status",
+            description="Check the current status of MechJeb docking autopilot (enabled, status text). Poll this while docking is in progress.",
+            parameters_model=GetDockingStatusParams,
+            fn=get_docking_status,
+        ),
+        ToolDefinition(
+            name="create_transfer_node",
+            description="Create a Hohmann transfer node to reach a target in the same SOI (e.g. Kerbin orbit → Mun/Minmus). Requires a target body or vessel to be set. Use intercept_only=True for a flyby without orbit matching.",
+            parameters_model=CreateTransferNodeParams,
+            fn=create_transfer_node,
+        ),
+        ToolDefinition(
+            name="create_interplanetary_node",
+            description="Create an interplanetary transfer node to reach a target in a different SOI (e.g. Kerbin → Duna). Requires a target body to be set. Set wait_for_phase_angle=True for fuel-efficient transfer (waits for proper alignment).",
+            parameters_model=CreateInterplanetaryNodeParams,
+            fn=create_interplanetary_node,
+        ),
+        ToolDefinition(
+            name="create_match_planes_node",
+            description="Create a maneuver node to match the target's orbital plane (eliminate relative inclination). Burns at the relative ascending node. Use before rendezvous if relative inclination is significant.",
+            parameters_model=CreateMatchPlanesNodeParams,
+            fn=create_match_planes_node,
+        ),
+        ToolDefinition(
+            name="create_course_correction_node",
+            description="Create a mid-course correction maneuver node to fine-tune trajectory towards the target. Use during transfer to improve accuracy of intercept.",
+            parameters_model=CreateCourseCorrectionNodeParams,
+            fn=create_course_correction_node,
         ),
     ]

@@ -11,6 +11,7 @@ from airi_ksp.tools.flight import make_flight_tools
 from airi_ksp.tools.mechjeb import make_mechjeb_tools
 from airi_ksp.tools.scene import make_scene_tools
 from airi_ksp.tools.staging import make_staging_tools
+from airi_ksp.tools.target import make_target_tools
 from airi_ksp.tools.vessel import make_vessel_tools
 from airi_ksp.tools.warp import make_warp_tools
 
@@ -50,6 +51,8 @@ def build_tool_registry(
     for tool in make_mechjeb_tools(ksp):
         registry.register(tool)
     for tool in make_staging_tools(ksp):
+        registry.register(tool)
+    for tool in make_target_tools(ksp):
         registry.register(tool)
     for tool in make_warp_tools(ksp):
         registry.register(tool)
