@@ -1,0 +1,12 @@
+services:
+  dmp-server:
+    image: mono:latest
+    container_name: airi-ksp-dmp-server
+    stdin_open: true
+    tty: true
+    ports:
+      - "6702:6702"
+    volumes:
+      - ./mods/DMPServer:/opt/dmp-server
+    working_dir: /opt/dmp-server
+    command: ["mono", "/opt/dmp-server/DMPServer.exe"]

@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+MODS_DIR="${REPO_ROOT}/mods"
+ARCHIVE_NAME="DMPServer.zip"
+ARCHIVE_PATH="${MODS_DIR}/${ARCHIVE_NAME}"
+SERVER_DIR="${MODS_DIR}/DMPServer"
+SERVER_EXE="${SERVER_DIR}/DMPServer.exe"
+DOWNLOAD_URL="https://d-mp.org/builds/release/v0.3.8.5/DMPServer.zip"
+
+log() {
+  echo "[mod-dmp-server] $*"
+}
+
+die() {
+  log "ERROR: $*"
+  exit 1
+}
+
+usage() {
+  cat <<EOF
+Usage:
+  $(basename "$0") init
+  $(basename "$0") download
+  $(basename "$0") unpack
+  $(basename "$0") path
+
+Commands:
+  init      Download and unpack the DMP server into ./mods/DMPServer.
+  download  Download DMPServer.zip into ./mods if it does not exist.
+  unpack    Unpack ./mods/DMPServer.zip into ./mods/DMPServer.
+  path      Print the server directory path.
+EOF
+}
+
+require_command() {
+  local cmd="$1"
+  command -v "${cmd}" >/dev/null 2>&1 || die "${cmd} not found"
+}
+
+ensure_dirs() {
+  mkdir -p "${MODS_DIR}"
+}
+
+download_if_not_exists() {
+  local destination="$1"
+  local url="$2"
+
+  if [[ -f "${destination}" ]]; then
+    log "skip download (exists): ${destination}"
+    return
+  fi
+
+  log "download: ${url}"
+  curl -fL --retry 3 -o "${destination}" "${url}"
+}
+
+unpack_if_needed() {
+  [[ -f "${ARCHIVE_PATH}" ]] || die "archive missing: ${ARCHIVE_PATH}"
+
+  if [[ -f "${SERVER_EXE}" ]]; then
+    log "skip unpack (exists): ${SERVER_EXE}"
+    return
+  fi
+
+  log "unpack: ${ARCHIVE_PATH} -> ${SERVER_DIR}"
+  rm -rf "${SERVER_DIR}"
+  mkdir -p "${SERVER_DIR}"
+
+  set +e
+  unzip -q "${ARCHIVE_PATH}" -d "${SERVER_DIR}"
+  local unzip_code=$?
+  set -e
+
+  if [[ "${unzip_code}" -gt 1 ]]; then
+    die "unzip failed for ${ARCHIVE_PATH} (code ${unzip_code})"
+  fi
+
+  [[ -f "${SERVER_EXE}" ]] || die "expected server executable not found: ${SERVER_EXE}"
+}
+
+main() {
+  local command="${1:-init}"
+
+  case "${command}" in
+    init)
+      require_command curl
+      require_command unzip
+      ensure_dirs
+      download_if_not_exists "${ARCHIVE_PATH}" "${DOWNLOAD_URL}"
+      unpack_if_needed
+      log "server ready: ${SERVER_DIR}"
+      ;;
+    download)
+      require_command curl
+      ensure_dirs
+      download_if_not_exists "${ARCHIVE_PATH}" "${DOWNLOAD_URL}"
+      log "archive ready: ${ARCHIVE_PATH}"
+      ;;
+    unpack)
+      require_command unzip
+      ensure_dirs
+      unpack_if_needed
+      log "server ready: ${SERVER_DIR}"
+      ;;
+    path)
+      echo "${SERVER_DIR}"
+      ;;
+    -h|--help|help)
+      usage
+      ;;
+    *)
+      usage
+      die "unknown command: ${command}"
+      ;;
+  esac
+}
+
+main "$@"
