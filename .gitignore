@@ -23,3 +23,5 @@ pixi.lock
 *.swo
 *~
 .DS_Store
+
+mods/**

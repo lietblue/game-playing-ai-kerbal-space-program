@@ -1,0 +1,311 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+MODS_DIR="${REPO_ROOT}/mods"
+UNZIP_DIR="${MODS_DIR}/unzipped"
+
+# Format: "filename|url". The archive names are also used as the extracted
+# directory names under mods/unzipped/.
+MODS=(
+  "krpc-0.5.4.zip|https://github.com/krpc/krpc/releases/download/v0.5.4/krpc-0.5.4.zip"
+  "krpc-mechjeb-0.7.1.zip|https://github.com/Genhis/KRPC.MechJeb/releases/download/v0.7.1/krpc-mechjeb-0.7.1.zip"
+  "MechJeb2-2.14.3.0.zip|https://ksp.sarbian.com/jenkins/job/MechJeb2-Release/42/artifact/MechJeb2-2.14.3.0.zip"
+  "DMPClient.zip|https://d-mp.org/builds/release/v0.3.8.5/DMPClient.zip"
+)
+
+detect_platform() {
+  local uname_out
+  uname_out="$(uname -s)"
+
+  case "${uname_out}" in
+    Darwin)
+      echo "macos"
+      ;;
+    Linux)
+      echo "linux"
+      ;;
+    MINGW*|MSYS*|CYGWIN*)
+      echo "windows"
+      ;;
+    *)
+      echo "unknown"
+      ;;
+  esac
+}
+
+default_game_data_dir_for_platform() {
+  local platform="$1"
+
+  # Keep platform resolution behind a switch even before defaults exist so we
+  # have one obvious place to add macOS/Linux/Windows paths later.
+  case "${platform}" in
+    macos)
+      echo "${HOME}/Library/Application Support/Steam/steamapps/common/Kerbal Space Program/GameData"
+      ;;
+    linux)
+      die "default GameData path for Linux is not implemented yet; pass --game-data-dir"
+      ;;
+    windows)
+      die "default GameData path for Windows is not implemented yet; pass --game-data-dir"
+      ;;
+    *)
+      die "unsupported platform '${platform}'; pass --game-data-dir"
+      ;;
+  esac
+}
+
+GAME_DATA_DIR=""
+
+resolve_game_data_dir_if_needed() {
+  if [[ -n "${GAME_DATA_DIR}" ]]; then
+    return
+  fi
+
+  local platform
+  platform="$(detect_platform)"
+  GAME_DATA_DIR="$(default_game_data_dir_for_platform "${platform}")"
+}
+
+usage() {
+  cat <<EOF
+Usage:
+  $(basename "$0") init [--game-data-dir PATH]
+  $(basename "$0") download
+  $(basename "$0") install [--game-data-dir PATH]
+
+Commands:
+  init      Download, unzip, and install the managed mods.
+  download  Download archives and unzip them into mods/unzipped/.
+  install   Copy known extracted mod files into the KSP GameData directory.
+
+Options:
+  --game-data-dir PATH  Override the KSP GameData directory.
+
+Default GameData:
+  macOS: ${HOME}/Library/Application Support/Steam/steamapps/common/Kerbal Space Program/GameData
+  Linux/Windows: not implemented yet; pass --game-data-dir explicitly.
+EOF
+}
+
+log() {
+  echo "[mod-installer] $*"
+}
+
+die() {
+  log "ERROR: $*"
+  exit 1
+}
+
+ensure_common_dirs() {
+  mkdir -p "${MODS_DIR}"
+  mkdir -p "${UNZIP_DIR}"
+}
+
+require_command() {
+  local cmd="$1"
+  command -v "${cmd}" >/dev/null 2>&1 || die "${cmd} not found"
+}
+
+parse_args() {
+  local positional=()
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --game-data-dir)
+        [[ $# -ge 2 ]] || die "--game-data-dir requires a value"
+        GAME_DATA_DIR="$2"
+        shift 2
+        ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      *)
+        positional+=("$1")
+        shift
+        ;;
+    esac
+  done
+
+  if [[ ${#positional[@]} -lt 1 ]]; then
+    usage
+    exit 1
+  fi
+
+  COMMAND="${positional[0]}"
+  if [[ ${#positional[@]} -gt 1 ]]; then
+    die "unexpected arguments: ${positional[*]:1}"
+  fi
+}
+
+download_if_not_exists() {
+  local file="$1"
+  local url="$2"
+  local out="${MODS_DIR}/${file}"
+
+  if [[ -f "${out}" ]]; then
+    log "skip download (exists): ${file}"
+    return
+  fi
+
+  log "download: ${file}"
+  curl -fL --retry 3 -o "${out}" "${url}"
+}
+
+unzip_if_needed() {
+  local file="$1"
+  local archive="${MODS_DIR}/${file}"
+  local name="${file%.zip}"
+  local target="${UNZIP_DIR}/${name}"
+
+  [[ -f "${archive}" ]] || die "archive missing: ${archive}"
+
+  if [[ -d "${target}" ]]; then
+    log "skip unzip (exists): ${name}"
+    return
+  fi
+
+  log "unzip: ${file}"
+  mkdir -p "${target}"
+  set +e
+  unzip -q "${archive}" -d "${target}"
+  local unzip_code=$?
+  set -e
+
+  # unzip returns 1 for non-fatal warnings.
+  if [[ "${unzip_code}" -gt 1 ]]; then
+    die "unzip failed for ${file} (code ${unzip_code})"
+  fi
+}
+
+download_all() {
+  require_command curl
+  require_command unzip
+  ensure_common_dirs
+
+  local item file url
+  for item in "${MODS[@]}"; do
+    file="${item%%|*}"
+    url="${item#*|}"
+    download_if_not_exists "${file}" "${url}"
+  done
+
+  for item in "${MODS[@]}"; do
+    file="${item%%|*}"
+    unzip_if_needed "${file}"
+  done
+
+  log "archives: ${MODS_DIR}"
+  log "unzipped: ${UNZIP_DIR}"
+}
+
+require_source() {
+  local path="$1"
+  [[ -e "${path}" ]] || die "required source missing: ${path}"
+}
+
+remove_path_if_exists() {
+  local path="$1"
+  if [[ -e "${path}" ]]; then
+    log "remove managed path: ${path}"
+    rm -rf "${path}"
+  fi
+}
+
+copy_dir_contents() {
+  local src="$1"
+  local dest="$2"
+  mkdir -p "${dest}"
+  cp -R "${src}/." "${dest}/"
+}
+
+copy_file() {
+  local src="$1"
+  local dest="$2"
+  mkdir -p "$(dirname "${dest}")"
+  cp -f "${src}" "${dest}"
+}
+
+install_all() {
+  require_command cp
+  require_command rm
+  resolve_game_data_dir_if_needed
+  mkdir -p "${GAME_DATA_DIR}"
+  [[ -d "${GAME_DATA_DIR}" ]] || die "GameData directory not available: ${GAME_DATA_DIR}"
+
+  # These paths reflect the archive layouts as currently extracted under
+  # mods/unzipped/. Keep them in sync with docs/mod-layout-reference.md.
+  local mechjeb_src="${UNZIP_DIR}/MechJeb2-2.14.3.0/MechJeb2"
+  local krpc_gamedata_src="${UNZIP_DIR}/krpc-0.5.4/GameData"
+  local krpc_dir_src="${krpc_gamedata_src}/kRPC"
+  local modulemanager_src
+  modulemanager_src="$(find "${krpc_gamedata_src}" -maxdepth 1 -type f -name 'ModuleManager*.dll' | head -n 1)"
+  local krpc_mechjeb_dir="${UNZIP_DIR}/krpc-mechjeb-0.7.1"
+  local dmp_src="${UNZIP_DIR}/DMPClient/DMPClient/GameData/DarkMultiPlayer"
+
+  require_source "${mechjeb_src}"
+  require_source "${krpc_dir_src}"
+  require_source "${krpc_mechjeb_dir}/KRPC.MechJeb.dll"
+  require_source "${krpc_mechjeb_dir}/KRPC.MechJeb.json"
+  require_source "${dmp_src}"
+  [[ -n "${modulemanager_src}" ]] || die "ModuleManager DLL not found in ${krpc_gamedata_src}"
+
+  # The installer manages these destinations as a set. We remove them first so
+  # re-install is deterministic and stale files do not survive upgrades.
+  remove_path_if_exists "${GAME_DATA_DIR}/MechJeb2"
+  remove_path_if_exists "${GAME_DATA_DIR}/DarkMultiPlayer"
+  remove_path_if_exists "${GAME_DATA_DIR}/kRPC"
+
+  local modulemanager_existing
+  # ModuleManager is versioned by filename, but KSP should only have one copy
+  # active at the GameData root.
+  while IFS= read -r modulemanager_existing; do
+    [[ -n "${modulemanager_existing}" ]] || continue
+    remove_path_if_exists "${modulemanager_existing}"
+  done < <(find "${GAME_DATA_DIR}" -maxdepth 1 -type f -name 'ModuleManager*.dll' | sort)
+
+  log "install: MechJeb2 -> ${GAME_DATA_DIR}/MechJeb2"
+  copy_dir_contents "${mechjeb_src}" "${GAME_DATA_DIR}/MechJeb2"
+
+  log "install: kRPC -> ${GAME_DATA_DIR}/kRPC"
+  copy_dir_contents "${krpc_dir_src}" "${GAME_DATA_DIR}/kRPC"
+
+  log "install: $(basename "${modulemanager_src}") -> ${GAME_DATA_DIR}"
+  copy_file "${modulemanager_src}" "${GAME_DATA_DIR}/$(basename "${modulemanager_src}")"
+
+  log "install: KRPC.MechJeb -> ${GAME_DATA_DIR}/kRPC"
+  copy_file "${krpc_mechjeb_dir}/KRPC.MechJeb.dll" "${GAME_DATA_DIR}/kRPC/KRPC.MechJeb.dll"
+  copy_file "${krpc_mechjeb_dir}/KRPC.MechJeb.json" "${GAME_DATA_DIR}/kRPC/KRPC.MechJeb.json"
+
+  log "install: DarkMultiPlayer -> ${GAME_DATA_DIR}/DarkMultiPlayer"
+  copy_dir_contents "${dmp_src}" "${GAME_DATA_DIR}/DarkMultiPlayer"
+
+  log "GameData: ${GAME_DATA_DIR}"
+}
+
+main() {
+  parse_args "$@"
+
+  case "${COMMAND}" in
+    init)
+      download_all
+      install_all
+      ;;
+    download)
+      download_all
+      ;;
+    install)
+      install_all
+      ;;
+    *)
+      usage
+      die "unknown command: ${COMMAND}"
+      ;;
+  esac
+
+  log "done."
+}
+
+main "$@"
