@@ -25,3 +25,6 @@ pixi.lock
 .DS_Store
 
 mods/**
+# pixi environments
+.pixi/*
+!.pixi/config.toml

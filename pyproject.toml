@@ -1,19 +1,39 @@
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
 [project]
-name = "airi-ksp"
-version = "0.1.0"
-description = "KSP AI Agent via kRPC + MechJeb"
-requires-python = ">=3.11"
 dependencies = [
-    "krpc>=0.5.4",
-    "openai>=1.60",
-    "pydantic>=2.8",
-    "python-dotenv>=1.0",
-    "rich>=13",
+  "krpc>=0.5.4,<0.6",
+  "openai>=2.28.0,<3",
+  "pydantic>=2.12.5,<3",
+  "python-dotenv>=1.2.2,<2",
+  "rich>=14.3.3,<15"
 ]
+name = "airi_ksp"
+requires-python = ">= 3.14"
+version = "0.1.0"
+
+[build-system]
+build-backend = "hatchling.build"
+requires = ["hatchling"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/airi_ksp"]
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "linux-64", "win-64"]
+
+[tool.pixi.pypi-dependencies]
+airi_ksp = { path = ".", editable = true }
+
+[tool.pixi.tasks]
+dev = "python -m airi_ksp"
+fmt = "ruff format ."
+lint = "ruff check ."
+ruff-check = "ruff check . --fix"
+style = { depends-on = ["fmt", "ruff-check", "lint"] }
+test = "pytest tests/ -v"
+quality = { depends-on = ["style", "test"] }
+
+[tool.pixi.dependencies]
+python = "3.14.*"
+ruff = ">=0.15.5,<0.16"
+pip = ">=26.0.1,<27"
