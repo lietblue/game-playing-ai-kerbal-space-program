@@ -32,7 +32,7 @@ class InputBridge:
         self._error: BaseException | None = None
         # Ctrl+C interrupt
         self._interrupt = threading.Event()
-        self._followup: str = ""
+        self._followup: str = ''
         # ask_user channel
         self._ask_request: queue.Queue[str] = queue.Queue()
         self._ask_response: queue.Queue[str] = queue.Queue()
@@ -41,7 +41,7 @@ class InputBridge:
         self._done.clear()
         self._error = None
         self._interrupt.clear()
-        self._followup = ""
+        self._followup = ''
         for q in (self._ask_request, self._ask_response):
             while not q.empty():
                 try:
@@ -78,22 +78,24 @@ class InputBridge:
                 except queue.Empty:
                     continue
                 pending_ask = True
-                console.print(f"[bold yellow]Agent asks:[/] {question}")
-                answer = input("> ").strip()
+                console.print(f'[bold yellow]Agent asks:[/] {question}')
+                answer = input('> ').strip()
                 self._ask_response.put(answer)
             except KeyboardInterrupt:
                 if pending_ask:
-                    self._ask_response.put("")  # unblock worker
-                console.print("\n[bold yellow]⎋ Interrupted — add instructions (Enter to skip):[/]")
+                    self._ask_response.put('')  # unblock worker
+                console.print(
+                    '\n[bold yellow]⎋ Interrupted — add instructions (Enter to skip):[/]'
+                )
                 try:
-                    followup = input("  ↳ ").strip()
+                    followup = input('  ↳ ').strip()
                 except (EOFError, KeyboardInterrupt):
-                    followup = ""
+                    followup = ''
                 self._followup = followup
                 self._interrupt.set()
 
         if self._error is not None:
-            console.print(f"[red]Error: {self._error}[/]")
+            console.print(f'[red]Error: {self._error}[/]')
 
 
 # ------------------------------------------------------------------ #
@@ -102,22 +104,22 @@ class InputBridge:
 
 
 def main() -> None:
-    console.print("[bold]AIRI-KSP Agent[/] — loading config...")
+    console.print('[bold]AIRI-KSP Agent[/] — loading config...')
     try:
         cfg = load_config()
     except KeyError as e:
-        console.print(f"[red]Missing environment variable: {e}[/]")
-        console.print("Copy .env.example to .env and fill in your keys.")
+        console.print(f'[red]Missing environment variable: {e}[/]')
+        console.print('Copy .env.example to .env and fill in your keys.')
         sys.exit(1)
 
-    console.print(f"Connecting to kRPC at {cfg.krpc_address}:{cfg.krpc_rpc_port}...")
+    console.print(f'Connecting to kRPC at {cfg.krpc_address}:{cfg.krpc_rpc_port}...')
     try:
         ksp = KSPConnection.from_config(cfg)
     except Exception as e:
-        console.print(f"[red]Failed to connect to kRPC: {e}[/]")
+        console.print(f'[red]Failed to connect to kRPC: {e}[/]')
         sys.exit(1)
 
-    console.print(f"[green]Connected to KSP[/] (kRPC {ksp.krpc_version})")
+    console.print(f'[green]Connected to KSP[/] (kRPC {ksp.krpc_version})')
 
     bridge = InputBridge()
 
@@ -132,19 +134,19 @@ def main() -> None:
     )
 
     console.print(
-        "[bold green]Ready.[/] Type your commands "
-        "(Ctrl+C to interrupt, quit/exit to stop).\n"
+        '[bold green]Ready.[/] Type your commands '
+        '(Ctrl+C to interrupt, quit/exit to stop).\n'
     )
 
     try:
         while True:
             try:
-                user_input = input("> ").strip()
+                user_input = input('> ').strip()
             except (EOFError, KeyboardInterrupt):
                 break
             if not user_input:
                 continue
-            if user_input.lower() in ("quit", "exit"):
+            if user_input.lower() in ('quit', 'exit'):
                 break
 
             bridge.reset()
@@ -166,10 +168,10 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        console.print("\n[dim]Closing kRPC connection...[/]")
+        console.print('\n[dim]Closing kRPC connection...[/]')
         ksp.close()
-        console.print("[dim]Bye![/]")
+        console.print('[dim]Bye![/]')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

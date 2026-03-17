@@ -8,16 +8,16 @@ from rich.console import Console
 from airi_ksp.agent.prompt import SYSTEM_PROMPT
 from airi_ksp.tools.registry import ToolRegistry
 
-COMPACT_EVERY = 50      # compact after this many tool-calling rounds per chat()
-KEEP_RECENT = 6         # messages to preserve verbatim after compaction
+COMPACT_EVERY = 50  # compact after this many tool-calling rounds per chat()
+KEEP_RECENT = 6  # messages to preserve verbatim after compaction
 
 console = Console()
 
 _COMPACT_INSTRUCTION = (
-    "Summarize the conversation so far in a concise internal note. "
-    "Include: what the user asked, what tools were called, key results and current state. "
-    "This summary will replace the old messages to free up context. "
-    "Write in the same language the user used. Be brief but preserve all important facts."
+    'Summarize the conversation so far in a concise internal note. '
+    'Include: what the user asked, what tools were called, key results and current state. '
+    'This summary will replace the old messages to free up context. '
+    'Write in the same language the user used. Be brief but preserve all important facts.'
 )
 
 
@@ -33,7 +33,7 @@ class AgentLoop:
         self._client = client
         self._model = model
         self._registry = registry
-        self._messages: list = [{"role": "system", "content": SYSTEM_PROMPT}]
+        self._messages: list = [{'role': 'system', 'content': SYSTEM_PROMPT}]
         self._interrupt_check = interrupt_check or (lambda: False)
         self._get_followup = get_followup
 
@@ -49,7 +49,7 @@ class AgentLoop:
         # Find a clean cut: keep the last KEEP_RECENT messages that form a
         # valid sequence.  Walk backwards to the nearest user message boundary.
         tail_start = len(self._messages) - KEEP_RECENT
-        while tail_start > 1 and self._messages[tail_start]["role"] not in ("user",):
+        while tail_start > 1 and self._messages[tail_start]['role'] not in ('user',):
             tail_start -= 1
         if tail_start <= 1:
             tail_start = len(self._messages) - KEEP_RECENT  # fallback
@@ -60,16 +60,16 @@ class AgentLoop:
 
         # Ask the LLM to produce a summary of the old segment
         summary_messages = [
-            {"role": "system", "content": _COMPACT_INSTRUCTION},
+            {'role': 'system', 'content': _COMPACT_INSTRUCTION},
             *old_segment,
-            {"role": "user", "content": "Please produce the summary now."},
+            {'role': 'user', 'content': 'Please produce the summary now.'},
         ]
         try:
             resp = self._client.chat.completions.create(
                 model=self._model,
                 messages=summary_messages,
             )
-            summary = resp.choices[0].message.content or ""
+            summary = resp.choices[0].message.content or ''
         except Exception:
             # If summarisation fails, do a crude truncation instead
             summary = self._crude_summary(old_segment)
@@ -77,13 +77,13 @@ class AgentLoop:
         # Rebuild: system + summary + recent tail
         tail = self._messages[tail_start:]
         self._messages = [
-            self._messages[0],                                       # system
-            {"role": "assistant", "content": f"[Context recap]\n{summary}"},
+            self._messages[0],  # system
+            {'role': 'assistant', 'content': f'[Context recap]\n{summary}'},
             *tail,
         ]
         console.print(
-            f"  [dim italic]⟳ compacted history "
-            f"({len(old_segment)} old msgs → summary, keeping {len(tail)} recent)[/]"
+            f'  [dim italic]⟳ compacted history '
+            f'({len(old_segment)} old msgs → summary, keeping {len(tail)} recent)[/]'
         )
 
     @staticmethod
@@ -91,12 +91,12 @@ class AgentLoop:
         """Fallback: list tool names that were called."""
         tool_names: list[str] = []
         for m in msgs:
-            if hasattr(m, "tool_calls") and m.tool_calls:
+            if hasattr(m, 'tool_calls') and m.tool_calls:
                 for tc in m.tool_calls:
                     tool_names.append(tc.function.name)
         if tool_names:
-            return "Tools called so far: " + ", ".join(tool_names)
-        return "(prior conversation compacted)"
+            return 'Tools called so far: ' + ', '.join(tool_names)
+        return '(prior conversation compacted)'
 
     # ------------------------------------------------------------------ #
     #  Main loop
@@ -104,7 +104,7 @@ class AgentLoop:
 
     def chat(self, user_message: str) -> None:
         """Process one user message, potentially triggering multiple tool-calling rounds."""
-        self._messages.append({"role": "user", "content": user_message})
+        self._messages.append({'role': 'user', 'content': user_message})
 
         iterations = 0
         while True:
@@ -122,20 +122,22 @@ class AgentLoop:
 
             if not msg.tool_calls:
                 if msg.content:
-                    console.print(f"[bold cyan]Agent:[/] {msg.content}")
+                    console.print(f'[bold cyan]Agent:[/] {msg.content}')
                 return
 
             # Execute each tool call and append results
             for tc in msg.tool_calls:
                 console.print(
-                    f"  [dim]→ {tc.function.name}({tc.function.arguments})[/]"
+                    f'  [dim]→ {tc.function.name}({tc.function.arguments})[/]'
                 )
                 result = self._registry.execute(tc.function.name, tc.function.arguments)
-                self._messages.append({
-                    "role": "tool",
-                    "tool_call_id": tc.id,
-                    "content": result,
-                })
+                self._messages.append(
+                    {
+                        'role': 'tool',
+                        'tool_call_id': tc.id,
+                        'content': result,
+                    }
+                )
 
             iterations += 1
             if iterations % COMPACT_EVERY == 0:
@@ -146,4 +148,4 @@ class AgentLoop:
         if self._get_followup:
             followup = self._get_followup()
             if followup:
-                self._messages.append({"role": "user", "content": followup})
+                self._messages.append({'role': 'user', 'content': followup})

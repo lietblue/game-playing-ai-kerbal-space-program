@@ -17,17 +17,17 @@ from airi_ksp.tools.warp import make_warp_tools
 
 
 class AskUserParams(BaseModel):
-    question: str = Field(description="The question to ask the user")
+    question: str = Field(description='The question to ask the user')
 
 
 def _make_ask_user_tool(ask_fn: Callable[[str], str]) -> ToolDefinition:
     def ask_user(question: str) -> str:
         answer = ask_fn(question)
-        return json.dumps({"user_response": answer})
+        return json.dumps({'user_response': answer})
 
     return ToolDefinition(
-        name="ask_user",
-        description="Ask the user a question and wait for their reply. Use when you need clarification (e.g. choosing between multiple matching vessels).",
+        name='ask_user',
+        description='Ask the user a question and wait for their reply. Use when you need clarification (e.g. choosing between multiple matching vessels).',
         parameters_model=AskUserParams,
         fn=ask_user,
     )

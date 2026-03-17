@@ -17,17 +17,19 @@ def make_staging_tools(ksp: KSPConnection) -> list[ToolDefinition]:
         try:
             v = ksp.vessel
             v.control.activate_next_stage()
-            return json.dumps({
-                "status": "ok",
-                "current_stage": v.control.current_stage,
-            })
+            return json.dumps(
+                {
+                    'status': 'ok',
+                    'current_stage': v.control.current_stage,
+                }
+            )
         except Exception as e:
-            return json.dumps({"error": f"Failed to activate stage: {e}"})
+            return json.dumps({'error': f'Failed to activate stage: {e}'})
 
     return [
         ToolDefinition(
-            name="activate_next_stage",
-            description="Activate the next stage of the current vessel (decouple, ignite engines, etc.).",
+            name='activate_next_stage',
+            description='Activate the next stage of the current vessel (decouple, ignite engines, etc.).',
             parameters_model=ActivateNextStageParams,
             fn=activate_next_stage,
         ),

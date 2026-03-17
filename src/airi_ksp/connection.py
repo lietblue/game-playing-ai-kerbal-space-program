@@ -14,7 +14,7 @@ class KSPConnection:
     @classmethod
     def from_config(cls, cfg: Config) -> KSPConnection:
         conn = krpc.connect(
-            name="airi-ksp",
+            name='airi-ksp',
             address=cfg.krpc_address,
             rpc_port=cfg.krpc_rpc_port,
             stream_port=cfg.krpc_stream_port,

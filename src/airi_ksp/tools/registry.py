@@ -27,14 +27,14 @@ class ToolRegistry:
         for tool in self._tools.values():
             schema = tool.parameters_model.model_json_schema()
             # Remove pydantic meta keys that OpenAI doesn't expect
-            schema.pop("title", None)
+            schema.pop('title', None)
             result.append(
                 {
-                    "type": "function",
-                    "function": {
-                        "name": tool.name,
-                        "description": tool.description,
-                        "parameters": schema,
+                    'type': 'function',
+                    'function': {
+                        'name': tool.name,
+                        'description': tool.description,
+                        'parameters': schema,
                     },
                 }
             )
@@ -43,10 +43,10 @@ class ToolRegistry:
     def execute(self, name: str, arguments_json: str) -> str:
         tool = self._tools.get(name)
         if tool is None:
-            return json.dumps({"error": f"Unknown tool: {name}"})
+            return json.dumps({'error': f'Unknown tool: {name}'})
 
         try:
             params = tool.parameters_model.model_validate_json(arguments_json)
             return tool.fn(**params.model_dump())
         except Exception as e:
-            return json.dumps({"error": f"{type(e).__name__}: {e}"})
+            return json.dumps({'error': f'{type(e).__name__}: {e}'})
