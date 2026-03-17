@@ -13,7 +13,6 @@ venv/
 env/
 
 .pixi/
-pixi.lock
 
 .mypy_cache/
 .ruff_cache/
