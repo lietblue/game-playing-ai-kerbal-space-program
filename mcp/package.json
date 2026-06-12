@@ -1,0 +1,45 @@
+{
+  "name": "kos-telnet-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that lets AI agents control kOS processors in Kerbal Space Program over telnet.",
+  "type": "module",
+  "bin": {
+    "kos-telnet-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "config/kos-mcp.config.example.json",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-templates.mjs",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "docs:build": "tsx src/docs/index_build.ts",
+    "docs:build:dist": "node dist/docs/index_build.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@xenova/transformers": "^2.17.2",
+    "@xterm/headless": "^6.0.0",
+    "chokidar": "^5.0.0",
+    "minisearch": "^7.2.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.4"
+  }
+}

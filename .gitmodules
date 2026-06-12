@@ -1,0 +1,6 @@
+[submodule "mcp/KOS"]
+	path = mcp/KOS
+	url = https://github.com/KSP-KOS/KOS.git
+[submodule "mcp/KOS_DOC"]
+	path = mcp/KOS_DOC
+	url = https://github.com/KSP-KOS/KOS_DOC.git

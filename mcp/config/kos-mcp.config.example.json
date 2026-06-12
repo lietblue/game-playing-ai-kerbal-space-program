@@ -1,0 +1,17 @@
+{
+  "telnet": {
+    "host": "127.0.0.1",
+    "port": 5410,
+    "terminal": "XTERM",
+    "rows": 24,
+    "cols": 80
+  },
+  "archive": {
+    "ksp_install_dir": null,
+    "auto_detect": true
+  },
+  "session": {
+    "history_kb": 100,
+    "default_wait_timeout_ms": 10000
+  }
+}

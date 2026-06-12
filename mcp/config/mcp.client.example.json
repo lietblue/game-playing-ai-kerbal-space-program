@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "kos-telnet": {
+      "command": "node",
+      "args": ["c:/Users/liet/project/moeru/ksp/kos-telnet-mcp/dist/index.js"],
+      "env": {
+        "KOS_MCP_CONFIG": "c:/Users/liet/project/moeru/ksp/kos-telnet-mcp/config/kos-mcp.config.json"
+      }
+    }
+  }
+}

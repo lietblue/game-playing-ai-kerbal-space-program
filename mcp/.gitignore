@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.cache/
+*.log
+.env
+.DS_Store
+.vscode/
+.idea/
+coverage/
+*.tsbuildinfo
+
+# Generated docs index (regenerate via `npm run docs:build`).
+src/docs/index/
+
